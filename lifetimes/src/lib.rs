@@ -1,15 +1,15 @@
 //!
 
-#![warn(missing_debug_implementations, rust_2018_idioms, missing_docs)]
+//#![warn(missing_debug_implementations, rust_2018_idioms, missing_docs)]
 
 #[derive(Debug)]
-pub struct StrSplit <'a>{
-    remainder: Option<&'a str>,
-    delimiter: &'a str,
+pub struct StrSplit <'haystack, D>{
+    remainder: Option<&'haystack str>,
+    delimiter: D,
 }
 
-impl<'a> StrSplit <'a>{
-    pub fn new(haystack: &'a str, delimiter: &'a str) -> Self{
+impl<'haystack, D> StrSplit <'haystack, D>{
+    pub fn new(haystack: &'haystack str, delimiter: D) -> Self{
         Self {
             remainder: Some(haystack),
             delimiter
@@ -17,23 +17,47 @@ impl<'a> StrSplit <'a>{
     }
 }
 
-impl <'a> Iterator for StrSplit<'a>{
-    type Item = &'a str;
+pub trait Delimiter{
+    fn find_next(&self, s: &str) -> Option<(usize, usize)>;
+}
+
+
+impl <'haystack, D> Iterator for StrSplit<'haystack, D>
+where 
+    D: Delimiter,
+{
+    type Item = &'haystack str;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if let Some(next_delim) =  self.remainder.find(self.delimiter) {
-            let until_delimiter = &self.remainder[..next_delim];
-            self.remainder = &self.remainder[(next_delim + self.delimiter.len())..];
-            Some(until_delimiter)
-        } else if self.remainder.is_empty(){
-            //Todo bug
-            None
-        }else {
-            let rest = self.remainder;
-            self.remainder = "";
-            Some(rest?)
-        }
+        let  remainder = self.remainder.as_mut()?;
+        if let Some((delim_start, delim_end)) = self.delimiter.find_next(remainder) {
+                let until_delimiter = &remainder[..delim_start];
+                *remainder = &remainder[delim_end..];
+                Some(until_delimiter)
+            } else {
+                self.remainder.take()
+            }
     }
+}
+
+impl Delimiter for &str{
+    fn find_next(&self, s: &str) -> Option<(usize, usize)> {
+        s.find(self).map(|start| (start, start + self.len()))
+    }
+}
+
+
+fn until_char(s: &str, c: char) -> &str {
+    let delim = format!("{}", c);
+    StrSplit::new(s, *&delim)
+                .next()
+                .expect("StrSplit always gives atleast one result")
+
+}
+
+#[test]
+fn until_char_test(){
+    assert_eq!(until_char("hello world", 'o' ), "hell")
 }
 
 #[test]
