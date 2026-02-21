@@ -47,9 +47,17 @@ impl Delimiter for &str{
 }
 
 
+impl Delimiter for char {
+    fn find_next(&self, s: &str) -> Option<(usize, usize)> {
+        s.char_indices()
+            .find(|(_, c)| c == self) // Finds the char and its byte index
+            .map(|(start, _)| (start, start + self.len_utf8())) // Returns start and end byte bounds
+    }
+}
+
+
 fn until_char(s: &str, c: char) -> &str {
-    let delim = format!("{}", c);
-    StrSplit::new(s, *&delim)
+    StrSplit::new(s, c)
                 .next()
                 .expect("StrSplit always gives atleast one result")
 
